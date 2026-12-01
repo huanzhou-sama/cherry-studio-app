@@ -1,14 +1,14 @@
 {
   "sentry": {
-    "enabled": false,
+    "enabled": true,
     "nativeFlag": "CherryCrashReportingEnabled"
   },
   "observe": {
-    "enabled": false,
+    "enabled": true,
     "nativePackage": "expo-observe"
   },
   "insights": {
-    "enabled": false,
+    "enabled": true,
     "nativePackage": "expo-insights"
   }
 }

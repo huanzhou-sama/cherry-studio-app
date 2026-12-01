@@ -35,16 +35,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const groupIdentifier = `group.${bundleIdentifier}`;
   const widgetBundleIdentifier = `${bundleIdentifier}.ExpoWidgetsTarget`;
   const eas = config.extra?.eas;
+  // Fork: reporting senders stay off in every profile. The catalog keeps upstream's
+  // `enabled` values so shared tests and native plugins retain their contracts; this
+  // override is what actually gates DSNs, native autolinking and runtime consent.
   const reporting = {
     environment: profile,
-    services: Object.fromEntries(
-      Object.entries(reportingServices).map(([name, service]) => [
-        name,
-        profile === 'production' &&
-          process.env.EXPO_PUBLIC_STORYBOOK_ENABLED !== 'true' &&
-          service.enabled,
-      ]),
-    ),
+    services: Object.fromEntries(Object.keys(reportingServices).map((name) => [name, false])),
   };
 
   return {
