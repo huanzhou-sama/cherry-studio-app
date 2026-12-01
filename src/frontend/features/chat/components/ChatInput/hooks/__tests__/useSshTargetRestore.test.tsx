@@ -28,6 +28,7 @@ const profile: SshProfile = {
   fingerprint: 'SHA256:abc',
   isEnabled: true,
   remoteDirectory: '/home/ubuntu',
+  aiPermissions: { read: true, writeAndExecute: true },
 };
 
 function renderHook(
@@ -85,7 +86,7 @@ test('silently attaches an Agent default SSH on mount without prompting', async 
 
 test('respects an existing manual SSH selection on the context', async () => {
   writeAgentDefaultSsh('agent-1', { id: profile.id, revision: profile.revision });
-  mockSsh.getTarget.mockReturnValue({ selectionId: 'sel-1', profile, grant: null });
+  mockSsh.getTarget.mockReturnValue({ selectionId: 'sel-1', profile });
   const hook = renderHook('session-1', true, 'agent-1');
 
   await act(async () => {});

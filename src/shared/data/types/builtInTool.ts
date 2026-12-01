@@ -73,12 +73,18 @@ export const BUILT_IN_TOOL_CAPABILITY_IDS = [
   'reminder_update_item',
   'run_js',
   'transcribe_audio',
+  'ssh_list_connections',
   'ssh_execute',
   'ssh_list_files',
   'ssh_read_file',
   'ssh_write_file',
   'ssh_download_file',
   'ssh_upload_file',
+  'desktop_list_devices',
+  'desktop_list_agents',
+  'desktop_list_workspaces',
+  'desktop_dispatch_task',
+  'desktop_read_session',
   'web_fetch',
   'web_search',
   'write_file',
@@ -135,6 +141,7 @@ function describe(
  * mode.
  */
 export const BUILT_IN_TOOL_DESCRIPTORS: readonly BuiltInToolDescriptor[] = [
+  describe('ssh_list_connections', 'auto', { effect: 'read', platforms: ['ios', 'android'] }),
   describe('ssh_execute', 'auto', { autoApprovalEligible: true, platforms: ['ios', 'android'] }),
   describe('ssh_list_files', 'auto', {
     effect: 'read',
@@ -146,7 +153,10 @@ export const BUILT_IN_TOOL_DESCRIPTORS: readonly BuiltInToolDescriptor[] = [
     autoApprovalEligible: true,
     platforms: ['ios', 'android'],
   }),
-  describe('ssh_write_file', 'auto', { autoApprovalEligible: true, platforms: ['ios', 'android'] }),
+  describe('ssh_write_file', 'auto', {
+    autoApprovalEligible: true,
+    platforms: ['ios', 'android'],
+  }),
   describe('ssh_download_file', 'auto', {
     autoApprovalEligible: true,
     platforms: ['ios', 'android'],
@@ -155,6 +165,11 @@ export const BUILT_IN_TOOL_DESCRIPTORS: readonly BuiltInToolDescriptor[] = [
     autoApprovalEligible: true,
     platforms: ['ios', 'android'],
   }),
+  describe('desktop_list_devices', 'auto', { effect: 'read' }),
+  describe('desktop_list_agents', 'auto', { effect: 'read' }),
+  describe('desktop_list_workspaces', 'auto', { effect: 'read' }),
+  describe('desktop_dispatch_task', 'ask', { autoApprovalEligible: false }),
+  describe('desktop_read_session', 'auto', { effect: 'read' }),
   describe('agent_set_avatar', 'ask'),
   describe('agent_list_mcp_servers', 'auto', { effect: 'read' }),
   describe('agent_set_mcp_binding', 'ask'),

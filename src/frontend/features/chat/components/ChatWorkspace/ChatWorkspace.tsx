@@ -50,13 +50,16 @@ type ChatWorkspaceProps = {
   assistantEmoji?: string;
   assistantName?: string;
   isAssistantToolbarEnabled: boolean;
+  isArtifactsDrawerEnabled?: boolean;
+  artifactsMessages?: readonly MessageListItem[];
   contentBottomInset: number;
+  contentTopInset?: number;
   draftModelSetup?: ChatDraftModelSetup;
   /** Copied message inside this Session that closes the inherited prefix. */
   forkBoundaryMessageId?: string;
   /** Direct source Session named by the fork-origin divider. */
   forkedFromSessionId?: string;
-  keyboardOffset: number;
+  keyboardOffset: number | undefined;
   feedbackHintBottomOffset?: SharedValue<number>;
   messageWindow: ConversationHistoryView;
   /** History and live rows already reconciled by the source; the workspace only presents them. */
@@ -65,8 +68,11 @@ type ChatWorkspaceProps = {
   sessionId?: string;
   /** Remote reading aids use this stable source-owned namespace instead of local persistence. */
   readingAidScope?: string;
+  /** Connected desktop host id when presenting a remote conversation. */
+  connectionId?: string;
   /** Translation is enabled only when its source can identify a stable message origin. */
   isTranslationEnabled?: boolean;
+  surface?: 'default' | 'sheet';
   renderUsage?: (message: MessageListItem) => ReactNode;
 };
 
@@ -86,6 +92,7 @@ export function ChatWorkspace({
   assistantEmoji,
   assistantName,
   contentBottomInset,
+  contentTopInset,
   draftModelSetup,
   forkBoundaryMessageId,
   forkedFromSessionId,
@@ -93,9 +100,13 @@ export function ChatWorkspace({
   feedbackHintBottomOffset,
   messageWindow,
   isAssistantToolbarEnabled,
+  isArtifactsDrawerEnabled,
+  artifactsMessages,
   sessionId,
+  connectionId,
   isTranslationEnabled = false,
   readingAidScope,
+  surface = 'default',
   renderUsage,
 }: ChatWorkspaceProps) {
   const { beginSelection } = useChatShareSelectionActions();
@@ -125,7 +136,16 @@ export function ChatWorkspace({
     feedbackHintBottomOffset,
   );
   const listKey = sessionId ?? pendingSend?.sessionId;
-  useEndReadingWithConversation(sessionId);
+  const speechSource = useMemo(
+    () =>
+      sessionId
+        ? connectionId
+          ? ({ kind: 'desktop', connectionId, sessionId } as const)
+          : ({ kind: 'local', sessionId } as const)
+        : undefined,
+    [connectionId, sessionId],
+  );
+  useEndReadingWithConversation(speechSource);
   const { t } = useTranslation();
   useEffect(() => {
     if (
@@ -308,9 +328,11 @@ export function ChatWorkspace({
       >
         <AssistantMessageActionsProvider
           key={`assistant-actions-${listKey}`}
+          assistantName={assistantPresentation.name}
           isAssistantToolbarEnabled={isAssistantToolbarEnabled}
           onShare={beginSelection}
           sessionId={sessionId}
+          speechSource={speechSource}
           snapshot={live}
           messages={mergedMessages}
         >
@@ -325,12 +347,22 @@ export function ChatWorkspace({
               <MessageFailureReportProvider onReport={reportMessage}>
                 <ExpandedAnswerProvider messages={listMessages} renderUsage={renderUsage}>
                   <ChatTranscript
+                    artifactsMessages={artifactsMessages}
+                    artifactsSessionId={
+                      executionSource === 'local' &&
+                      surface === 'default' &&
+                      isArtifactsDrawerEnabled
+                        ? sessionId
+                        : undefined
+                    }
                     onTargetRestored={onQuoteTargetRestored}
                     onReady={onQuoteWindowReady}
+                    surface={surface}
                     turnNavigator={editing ? undefined : turnNavigator}
                     requiresInitialLayout={requiresInitialHistoryLayout}
                     isLoadingMore={isLoadingOlder || isLoadingNewer}
                     contentBottomInset={contentBottomInset}
+                    contentTopInset={contentTopInset}
                     // A draft window has no Session yet and reports an empty key. Keying the
                     // first send by its pending Session keeps the list on one dataset across
                     // the draft-to-Session handoff instead of starting as a keyless list.

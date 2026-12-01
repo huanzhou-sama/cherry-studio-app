@@ -1,17 +1,22 @@
-import { useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused, useNavigation } from 'expo-router';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { v7 as uuidv7 } from 'uuid';
 
-import type { ConversationRef } from '@/frontend/appShell/conversation';
-import type { DraftId, RemoteConversationSource } from '@/frontend/appShell/conversation/remote';
+import type {
+  DraftId,
+  RemoteConversationSource,
+  RemoteDraftHandoff,
+} from '@/frontend/appShell/conversation/remote';
 import { useChatSource, type RemoteChatTarget } from '@/frontend/appShell/navigation/chat';
+
+import { remoteDraftKey, writeRemoteDraftModel } from './useRemoteDraftPersistence';
 
 /** Draft identity owns input; Agent selection only changes the destination until submission. */
 export function useRemoteChatNavigation(
   target: RemoteChatTarget,
-  source: Pick<RemoteConversationSource, 'hasSubmission'>,
+  source: Pick<RemoteConversationSource, 'hasSubmission' | 'draftScope' | 'ref'>,
 ) {
-  const router = useRouter();
+  const navigation = useNavigation<{ setParams(params: RemoteChatTarget): void }>();
   const isFocused = useIsFocused();
   const { openRemote } = useChatSource();
   const [initialDraftId] = useState(() => uuidv7());
@@ -35,8 +40,9 @@ export function useRemoteChatNavigation(
   // external-app callback can restore unsent input even after this process is reclaimed.
   useLayoutEffect(() => {
     const routeDraftId = target.sessionId ? undefined : draftId;
-    if (isFocused && target.draftId !== routeDraftId) router.setParams({ draftId: routeDraftId });
-  }, [draftId, isFocused, router, target.draftId, target.sessionId]);
+    if (isFocused && target.draftId !== routeDraftId)
+      navigation.setParams({ draftId: routeDraftId });
+  }, [draftId, isFocused, navigation, target.draftId, target.sessionId]);
 
   return {
     draftId,
@@ -52,11 +58,20 @@ export function useRemoteChatNavigation(
       origin.current = undefined;
       openRemote({ connectionId: target.connectionId, agentId, draftId: uuidv7() });
     },
-    onSessionCreated: (ref: ConversationRef) => {
+    onSessionCreated: ({ conversation: ref, inputDraftId, agentId }: RemoteDraftHandoff) => {
       if (origin.current !== identity) return false;
-      setHandoff({ sessionId: ref.sessionId, key: identity });
+      const sameComposer =
+        inputDraftId === draftId && (!target.agentId || target.agentId === agentId);
+      setHandoff(sameComposer ? { sessionId: ref.sessionId, key: identity } : undefined);
+      // Old records identify the receiving route only. Its unsent input may belong to another draft.
+      if (inputDraftId)
+        writeRemoteDraftModel(remoteDraftKey(source, `draft:${inputDraftId}`), agentId);
       // Same route: replacing would remount the whole screen and flash it.
-      router.setParams({ sessionId: ref.sessionId, draftId: undefined });
+      navigation.setParams({
+        sessionId: ref.sessionId,
+        draftId: undefined,
+        ...(!sameComposer && { agentId }),
+      });
       return true;
     },
   };

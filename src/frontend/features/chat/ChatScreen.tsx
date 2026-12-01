@@ -4,7 +4,7 @@ import {
   getComposerKeyboardStickyOffset,
 } from '@cherrystudio/ui/components';
 import { useFocusEffect, useIsFocused, useIsPreview, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
@@ -115,10 +115,13 @@ function ResolvedChatContent({ target }: { target: ChatTarget }) {
   const isFocused = useIsFocused() && !isPreview;
   const agentId = target.kind === 'draft' ? target.agentId : undefined;
   const sessionId = target.kind === 'session' ? target.sessionId : undefined;
-  const workspace = useFileWorkspace({
-    sessionId,
-    workspaceDraftId: target.kind === 'draft' ? target.workspaceDraftId : undefined,
-  });
+  const workspace = useFileWorkspace(
+    {
+      sessionId,
+      workspaceDraftId: target.kind === 'draft' ? target.workspaceDraftId : undefined,
+    },
+    { loadFolders: false },
+  );
   const draftHandoff = useAgentChatDraftHandoff(sessionId);
   const { composerSession, completeAppend } = useChatComposerSession(target, draftHandoff);
   const session = useAgentSession(sessionId);
@@ -170,11 +173,12 @@ function ResolvedChatContent({ target }: { target: ChatTarget }) {
     sessionId,
     target.kind === 'session' ? target.messageRequestId : undefined,
   );
-  const { snapshot, messages, messageWindow, contextUsages } = useLocalConversation({
-    sessionId,
-    title: session.data?.name,
-    navigation: quoteNavigation.navigation ?? (target.kind === 'session' ? target : undefined),
-  });
+  const { snapshot, messages, messageWindow, contextUsages, liveResourceMessages } =
+    useLocalConversation({
+      sessionId,
+      title: session.data?.name,
+      navigation: quoteNavigation.navigation ?? (target.kind === 'session' ? target : undefined),
+    });
   // With several answers to the last question, the next message continues the one shown.
   const continuesShownAnswer =
     !messageWindow.hasNewerMessages &&
@@ -207,10 +211,6 @@ function ResolvedChatContent({ target }: { target: ChatTarget }) {
     [api, isPreview, openTurn, sessionId],
   );
   const readCitations = messageWindow.readCitations;
-  const readCitationsRef = useRef(readCitations);
-  useEffect(() => {
-    readCitationsRef.current = readCitations;
-  }, [readCitations]);
   const shareTarget = useMemo<ChatShareTarget | undefined>(
     () =>
       sessionId
@@ -251,7 +251,7 @@ function ResolvedChatContent({ target }: { target: ChatTarget }) {
                     ...message,
                     modelName: resolveMessageModel(message)?.name,
                     citationSources: missing.length
-                      ? await readCitationsRef.current?.(message.id, missing, signal)
+                      ? await readCitations?.(message.id, missing, signal)
                       : undefined,
                   };
                 }),
@@ -264,7 +264,7 @@ function ResolvedChatContent({ target }: { target: ChatTarget }) {
             },
           }
         : undefined,
-    [api, sessionId],
+    [api, readCitations, sessionId],
   );
   const isSessionAvailable =
     Boolean(sessionId) && !session.error && (session.isLoading || Boolean(session.data));
@@ -375,6 +375,8 @@ function ResolvedChatContent({ target }: { target: ChatTarget }) {
                           assistantAvatarUri={agent.agent?.avatarUri}
                           assistantName={agent.agent?.name}
                           isAssistantToolbarEnabled={!isPreview && Boolean(sessionId)}
+                          isArtifactsDrawerEnabled={!isPreview && Boolean(sessionId)}
+                          artifactsMessages={liveResourceMessages}
                           contentBottomInset={contentBottomInset}
                           draftModelSetup={
                             hasComposer && target.kind === 'draft' && agent.agent

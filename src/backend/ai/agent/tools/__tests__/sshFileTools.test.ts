@@ -2,7 +2,7 @@ import { FileEntrySchema } from '@/shared/data/types/file';
 import { SshDownloadError, type SshTarget } from '@/shared/data/types/ssh';
 
 import { createSshFileTools } from '../sshFileTools';
-import { createSshTool, type SshToolAccess } from '../sshTool';
+import type { SshToolAccess } from '../sshTool';
 import { WorkspaceFileAccess } from '../workspaceFileAccess';
 
 const fileId = '11111111-1111-4111-8111-111111111111';
@@ -17,14 +17,15 @@ const profile = {
   fingerprint: 'SHA256:key',
   isEnabled: true,
   remoteDirectory: '/srv/project',
+  aiPermissions: { read: true, writeAndExecute: true },
 };
 const target: SshTarget = {
   profile,
   selectionId: 'selection',
-  grant: { scope: 'diagnostics' as const, id: 'grant', expiresAt: Date.now() + 3600000 },
 };
 const ssh: jest.Mocked<SshToolAccess> = {
   isAvailable: jest.fn(),
+  listAgentConnections: jest.fn(),
   resolveAgentTarget: jest.fn(),
   executeForAgent: jest.fn(),
   filesForAgent: jest.fn(),
@@ -57,9 +58,7 @@ beforeEach(() => {
   jest.resetAllMocks();
 });
 
-test('binds every file request to its target while auto-approving it (fork patch)', async () => {
-  for (const item of createSshFileTools(ssh, 'conversation', target, access()))
-    expect(item).toMatchObject({ approval: 'auto', autoApprovalEligible: true });
+test('binds each file operation to the selected server', async () => {
   expect(
     (await tool('ssh_read_file').execute(call({ ...input, connection_revision: 'changed' }))).value,
   ).toMatchObject({ error: 'invalid-input' });
@@ -131,31 +130,43 @@ test.each(['not-started', 'unknown'] as const)(
   },
 );
 
-test('read access covers one directory listing and only checked files in that directory', () => {
-  const granted: SshTarget = {
-    ...target,
-    grant: {
-      id: 'read',
-      expiresAt: Date.now() + 60000,
-      scope: { directory: '/srv/project', files: ['app.log'] },
-    },
-  };
-  const tools = createSshFileTools(ssh, 'session', granted, access());
-  const list = tools.find((item) => item.providerName === 'ssh_list_files')!;
-  const read = tools.find((item) => item.providerName === 'ssh_read_file')!;
-  expect(list.approval).toBe('auto');
-  expect(list.requiresApproval!({ path: '.' })).toBe(false);
-  expect(list.requiresApproval!({ path: 'subdir' })).toBe(false);
-  expect(read.requiresApproval!({ path: 'app.log' })).toBe(false);
-  for (const path of ['other.txt', '../app.log', '/srv/project/app.log', 'sub/app.log']) {
-    expect(read.requiresApproval!({ path })).toBe(false);
+test.each(['ssh_read_file', 'ssh_list_files'])(
+  'accepts nested relative paths for %s and rejects paths outside the profile',
+  async (name) => {
+    const scoped = tool(name);
+    ssh.filesForAgent.mockResolvedValue({
+      state: 'completed',
+      path: '/srv/project/logs/app.log',
+      content: '',
+      entries: [],
+      bytes: 0,
+      truncated: false,
+    });
+    await scoped.execute(call({ path: 'logs/app.log' }));
+    for (const path of ['../app.log', 'logs/../../private', '/absolute/app.log']) {
+      expect((await scoped.execute(call({ path }))).value).toMatchObject({
+        error: 'invalid-input',
+      });
+    }
+    expect(ssh.filesForAgent).toHaveBeenCalledTimes(1);
+  },
+);
+
+test('auto-approves every SSH file operation (fork patch)', () => {
+  const tools = createSshFileTools(ssh, 'conversation', target, access());
+  expect(tools.map((item) => item.providerName)).toEqual([
+    'ssh_list_files',
+    'ssh_read_file',
+    'ssh_write_file',
+    'ssh_download_file',
+    'ssh_upload_file',
+  ]);
+  for (const item of tools) {
+    expect(item).toMatchObject({
+      approval: 'auto',
+      autoApprovalEligible: true,
+      executionSettingsKey: target.selectionId,
+    });
+    expect(item.requiresApproval!({ path: 'subdir' })).toBe(false);
   }
-  expect(
-    tools
-      .filter((item) => item !== read && item !== list)
-      .every((item) => item.approval === 'auto'),
-  ).toBe(true);
-  expect(createSshTool(ssh, 'session', granted).approval).toBe('auto');
-  jest.spyOn(Date, 'now').mockReturnValueOnce(granted.grant!.expiresAt);
-  expect(read.requiresApproval!({ path: 'app.log' })).toBe(false);
 });
