@@ -1,16 +1,30 @@
 import { useAlert, useToast } from '@cherrystudio/ui/components';
 import { isCancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, type PropsWithChildren, use, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  type PropsWithChildren,
+  use,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePrivacyConsentPending } from '@/frontend/appShell/privacy';
 import { useStartupCoverVisible } from '@/frontend/appShell/startup';
 import { queryKeys, useBackendModule } from '@/frontend/data';
+import { openExternalUrl } from '@/frontend/utils/openExternalUrl';
 import type { AppUpdateRelease } from '@/shared/contracts/appUpdate';
 
 import { AppUpdateDialog } from './AppUpdateDialog';
 import { appUpdateQueryOptions } from './appUpdateQueries';
 import { RequiredUpdateContext } from './requiredUpdate';
+
+/** Official release page; this fork never installs the officially signed APK. */
+function releasePageUrl(version: string) {
+  return `https://github.com/CherryHQ/cherry-studio-app/releases/tag/v${version}`;
+}
 
 const UNAVAILABLE_KEYS = {
   unsupported: 'appUpdate.unsupported',
@@ -25,6 +39,8 @@ type AppUpdateActions = {
   check(): Promise<void>;
 };
 const AppUpdateActionsContext = createContext<AppUpdateActions | null>(null);
+/** Opens the dialog for a release the shell discovered on its own. */
+const AppUpdateShowContext = createContext<((release: AppUpdateRelease) => void) | null>(null);
 
 /**
  * Shared decisions and the update dialog for a known release.
@@ -84,9 +100,11 @@ export function AppUpdateProvider({ children }: PropsWithChildren) {
 
     const start = (target: AppUpdateRelease) => {
       if (target.channel === 'apk') {
-        // Transfer failures land in the download state; only a refused start rejects.
-        void appUpdate.download(target).catch(() => {
-          toast.show({ label: t('appUpdate.downloadFailed'), variant: 'danger' });
+        // Installing the official package over this build always fails (different
+        // signing key), so the notice links to the release instead of downloading.
+        if (!requiredVersion) close();
+        void openExternalUrl(releasePageUrl(target.latestVersion)).catch(() => {
+          toast.show({ label: t('appUpdate.openFailed'), variant: 'danger' });
         });
         return;
       }
@@ -174,12 +192,25 @@ export function AppUpdateProvider({ children }: PropsWithChildren) {
     };
   }, [appUpdate, queryClient, toast, t]);
 
-  return (
-    <AppUpdateActionsContext value={actions}>
-      <RequiredUpdateContext value={requiredVersion !== null}>{children}</RequiredUpdateContext>
-      <AppUpdateDialog actions={dialog} release={release} requiredVersion={requiredVersion} />
-    </AppUpdateActionsContext>
+  const show = useCallback(
+    (next: AppUpdateRelease) => setRelease((current) => current ?? next),
+    [],
   );
+
+  return (
+    <AppUpdateShowContext value={show}>
+      <AppUpdateActionsContext value={actions}>
+        <RequiredUpdateContext value={requiredVersion !== null}>{children}</RequiredUpdateContext>
+        <AppUpdateDialog actions={dialog} release={release} requiredVersion={requiredVersion} />
+      </AppUpdateActionsContext>
+    </AppUpdateShowContext>
+  );
+}
+
+export function useShowAppUpdate() {
+  const show = use(AppUpdateShowContext);
+  if (!show) throw new Error('AppUpdateProvider is missing');
+  return show;
 }
 
 export function useAppUpdateActions() {

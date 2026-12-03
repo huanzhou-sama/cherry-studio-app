@@ -175,7 +175,13 @@ jest.mock('../runtime', () => ({
 jest.mock('../hooks/useSessionReadReceipt', () => ({ useSessionReadReceipt: jest.fn() }));
 
 jest.mock('@/frontend/hooks/file', () => ({
-  useFileWorkspace: () => ({ folderId: null }),
+  useFileWorkspace: () => ({
+    availableFolders: [],
+    folderId: null,
+    folders: { data: [] },
+    isLoading: false,
+    select: jest.fn(),
+  }),
 }));
 
 jest.mock('../components/LocalRuntimeStatus', () => ({ LocalRuntimeStatus: () => null }));

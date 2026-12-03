@@ -561,7 +561,11 @@ export class AndroidBackgroundActivityRuntime
       this.disposed ||
       record.cancelled ||
       record.latestProps !== record.props ||
-      record.lastDelivered === record.props
+      record.lastDelivered === record.props ||
+      // `end()` hands over an equal-but-new props object; re-posting it would move
+      // the settled notice back into the running channel with alert=false.
+      (record.lastDelivered !== undefined &&
+        JSON.stringify(record.lastDelivered) === JSON.stringify(record.props))
     )
       return;
     const { props } = record;

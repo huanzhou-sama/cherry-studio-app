@@ -55,7 +55,7 @@ jest.mock('@/frontend/data', () => ({
       messages: (sessionId: string) => ['agent-sessions', sessionId, 'messages'],
     },
   },
-  useBackendModule: () => ({}),
+  useBackendModule: () => ({ getTarget: () => null, selectTarget: async () => {} }),
 }));
 
 jest.mock('@/frontend/components/Message', () => ({

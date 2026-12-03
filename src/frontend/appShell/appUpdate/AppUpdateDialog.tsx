@@ -290,7 +290,7 @@ function AppUpdateDialogActionsView({
       return (
         <View className="gap-3">
           <Button onPress={() => actions.start(release)} testID="app-update-start">
-            {t(release.channel === 'apk' ? 'appUpdate.download' : STORE_KEYS[release.channel])}
+            {t(release.channel === 'apk' ? 'appUpdate.viewRelease' : STORE_KEYS[release.channel])}
           </Button>
           {later}
         </View>

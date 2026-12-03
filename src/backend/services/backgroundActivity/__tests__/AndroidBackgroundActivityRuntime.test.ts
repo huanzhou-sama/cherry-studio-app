@@ -946,3 +946,22 @@ test('alerts once per request, including consecutive questions without an interv
   ).toHaveLength(3);
   expect(running).toBe(true);
 });
+
+test('end() does not re-post a settled result into the running channel', async () => {
+  setAppState('background');
+  const surface = runtime
+    .createPresenter<BackgroundReplyActivityProps>()
+    .start(props('responding'));
+  runtime.acquire('chat');
+  await flush();
+  await surface.update(props('completed'));
+  await flush();
+  await surface.end('default', props('completed'));
+  await flush();
+  const terminal = mockTaskNative.showBackgroundTaskNotification.mock.calls.filter(
+    (call) => call[4] === false,
+  );
+  // The settled notice is posted once on the alert channel; the equal-but-new
+  // props object from end() must not re-post it into the running channel.
+  expect(terminal.map((call) => call[5])).toEqual([true]);
+});

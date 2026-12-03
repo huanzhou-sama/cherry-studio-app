@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 
 import { useCache, useMutation, useQuery } from '@/frontend/data';
+import { markAgentDefaultFolderCleared } from '@/frontend/data/utils/agentDefaultFolder';
 import type { FileFolder } from '@/shared/data/types/fileLibrary';
 
 const emptyFolders: FileFolder[] = [];
@@ -30,9 +31,11 @@ export function useFileWorkspace(
     : folders.data?.find((folder) => folder.id === folderId);
 
   const select = useCallback(
-    async (id: string | null) => {
+    async (id: string | null, options?: { auto?: boolean }) => {
       if (address.sessionId) {
         await changeWorkspace({ params: { id: address.sessionId }, body: { folderId: id } });
+        // An explicit clear is remembered so the Agent default is not re-applied.
+        if (!options?.auto) markAgentDefaultFolderCleared(address.sessionId, id === null);
       } else if (address.workspaceDraftId) {
         setDraftFolderId(id);
       } else {

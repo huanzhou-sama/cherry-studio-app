@@ -59,9 +59,15 @@ internal object BackgroundExecution {
     @Suppress("UNCHECKED_CAST")
     val actions = options?.get("actions") as? Map<String, Any?>
     val manager = context.getSystemService(NotificationManager::class.java)
-    val channelId = if (alert) ATTENTION_CHANNEL else RUNNING_CHANNEL
+    // A settled result may be re-posted after its alert (final title or detail), and
+    // must not slide back into the running channel: Android keeps the identity, so a
+    // silent update to the attention channel preserves where the user saw it. Only a
+    // new running task (ongoing) may reclaim the identity for the running channel.
+    val existingChannel = manager.activeNotifications.firstOrNull { it.id == id }?.notification?.channelId
+    val keepAttention = !ongoing && existingChannel == ATTENTION_CHANNEL
+    val channelId = if (alert || keepAttention) ATTENTION_CHANNEL else RUNNING_CHANNEL
     manager.createNotificationChannel(NotificationChannel(channelId, channelName,
-      if (alert) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_LOW))
+      if (alert || keepAttention) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_LOW))
     val intent = if (url != null) Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(context.packageName)
       else context.packageManager.getLaunchIntentForPackage(context.packageName)
         ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(context.packageName)

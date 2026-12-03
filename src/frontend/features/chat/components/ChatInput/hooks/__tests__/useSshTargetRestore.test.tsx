@@ -17,6 +17,12 @@ jest.mock('@/frontend/data', () => ({
   useBackendModule: () => mockSsh,
 }));
 
+jest.mock('@cherrystudio/ui/components', () => ({
+  useToast: () => ({ toast: { show: jest.fn() } }),
+}));
+
+jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+
 const profile: SshProfile = {
   id: '00000000-0000-7000-8000-000000000001',
   revision: '00000000-0000-7000-8000-000000000002',

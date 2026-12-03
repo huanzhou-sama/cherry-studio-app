@@ -19,6 +19,7 @@ import type { ConversationImageResult } from '@/frontend/appShell/conversation';
 import { chatHref, chatRouteParams } from '@/frontend/appShell/navigation/chat';
 import { ToolInputPreviewProvider } from '@/frontend/components/Message';
 import { queryKeys, useBackendModule } from '@/frontend/data';
+import { ensureAgentDefaultSsh, readAgentDefaultSsh } from '@/frontend/data/utils/agentDefaultSsh';
 import {
   type AgentMessageView,
   AgentProtocolError,
@@ -399,6 +400,11 @@ export function useAgentChatControls(
       });
       try {
         if (!sessionId && sshDraftId) await ssh.attachDraftTarget(sshDraftId, request.sessionId);
+        // A brand-new draft may not have a route context yet when the user sends
+        // immediately; bind the Agent default to the new session before the turn
+        // starts so its first tool catalog already offers the SSH tools.
+        if (!sessionId && readAgentDefaultSsh(agentId))
+          await ensureAgentDefaultSsh(ssh, agentId, request.sessionId);
         await sendMessage({
           ...request,
           agentId,
