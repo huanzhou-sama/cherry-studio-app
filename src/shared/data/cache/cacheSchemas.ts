@@ -109,6 +109,10 @@ export type PersistCacheSchema = {
   'agent.default_ssh': Record<string, { id: string; revision: string }>;
   // Agent -> default file library folder; fills a new chat's workspace.
   'agent.default_folder': Record<string, string>;
+  // Session ids where the user cleared the folder on purpose; auto-fill skips them.
+  'agent.default_folder_cleared': Record<string, true>;
+  // Last official release announced by the update notice; keeps one prompt per version.
+  'app_update.notified_release': string | null;
   // Last local chat Agent; cold starts open its greeting rather than a Session.
   'chat.last_agent_id': string | null;
   // Last composer effort per Agent; clearing the cache restores model defaults.
@@ -130,6 +134,8 @@ export const DefaultPersistCache: PersistCacheSchema = {
   'chat.last_agent_id': null,
   'agent.default_ssh': {},
   'agent.default_folder': {},
+  'agent.default_folder_cleared': {},
+  'app_update.notified_release': null,
   'chat.reasoning_efforts': {},
   'internal.persist_probe': 0,
 };

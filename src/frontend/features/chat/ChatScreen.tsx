@@ -115,13 +115,10 @@ function ResolvedChatContent({ target }: { target: ChatTarget }) {
   const isFocused = useIsFocused() && !isPreview;
   const agentId = target.kind === 'draft' ? target.agentId : undefined;
   const sessionId = target.kind === 'session' ? target.sessionId : undefined;
-  const workspace = useFileWorkspace(
-    {
-      sessionId,
-      workspaceDraftId: target.kind === 'draft' ? target.workspaceDraftId : undefined,
-    },
-    { loadFolders: false },
-  );
+  const workspace = useFileWorkspace({
+    sessionId,
+    workspaceDraftId: target.kind === 'draft' ? target.workspaceDraftId : undefined,
+  });
   const draftHandoff = useAgentChatDraftHandoff(sessionId);
   const { composerSession, completeAppend } = useChatComposerSession(target, draftHandoff);
   const session = useAgentSession(sessionId);
@@ -131,10 +128,14 @@ function ResolvedChatContent({ target }: { target: ChatTarget }) {
     agentId: resolvedAgentId,
     availableFolders: workspace.availableFolders,
     draftFolderId: workspace.folderId,
+    foldersLoaded: workspace.folders.data !== undefined,
     isFocused,
     isMinimalAgent: agent.agent?.mode === 'minimal',
+    sessionBindingLoaded: !workspace.isLoading,
+    sessionFolderId: workspace.folderId,
     sessionId,
     sessionKey: composerSession.key,
+    selectFolder: workspace.select,
     target,
   });
   // Entry actions seed the rich draft; only the user's send creates a message.

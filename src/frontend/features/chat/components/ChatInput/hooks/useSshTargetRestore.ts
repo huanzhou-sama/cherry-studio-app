@@ -1,10 +1,10 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { useBackendModule } from '@/frontend/data';
-import { readAgentDefaultSsh } from '@/frontend/data/utils/agentDefaultSsh';
+import { ensureAgentDefaultSsh } from '@/frontend/data/utils/agentDefaultSsh';
 import {
-  dropStaleAgentDefaultSsh,
   useAgentDefaultSsh,
+  useAgentDefaultSshFailure,
 } from '@/frontend/hooks/ssh/useAgentDefaultSsh';
 import { SshError, type SshProfile, type SshReference } from '@/shared/data/types/ssh';
 
@@ -25,6 +25,7 @@ export function useSshTargetRestore(
   ensureDraftContext?: () => void,
 ) {
   const ssh = useBackendModule('ssh');
+  const reportFailure = useAgentDefaultSshFailure();
   const lifetime = useRef<AbortController | null>(null);
   const [prompt, setPrompt] = useState<RestorePrompt>();
 
@@ -48,17 +49,11 @@ export function useSshTargetRestore(
       const signal = lifetime.current?.signal;
       if (!signal) throw cancelled();
       return (async () => {
-        const defaultSsh = readAgentDefaultSsh(agentId);
-        if (defaultSsh) {
-          try {
-            await ssh.selectTarget(contextId, defaultSsh);
-            if (signal.aborted) throw cancelled();
-            return;
-          } catch (error) {
-            if (signal.aborted) throw cancelled();
-            dropStaleAgentDefaultSsh(agentId, error);
-          }
-        }
+        // The Agent default is awaited so the first turn of a new chat already
+        // carries the SSH tools; a broken binding is reported, not swallowed.
+        const attached = await ensureAgentDefaultSsh(ssh, agentId, contextId, reportFailure);
+        if (signal.aborted) throw cancelled();
+        if (attached) return;
         const profile = await ssh.getRememberedTarget(contextId);
         if (signal.aborted) throw cancelled();
         if (!profile) return;
@@ -78,7 +73,7 @@ export function useSshTargetRestore(
         if (signal.aborted) throw cancelled();
       })();
     },
-    [agentId, contextId, enabled, ssh],
+    [agentId, contextId, enabled, reportFailure, ssh],
   );
 
   return { prepare, prompt };

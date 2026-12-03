@@ -54,6 +54,10 @@ jest.mock('../AppUpdateDialog', () => ({
 jest.mock('@/frontend/appShell/privacy', () => ({ usePrivacyConsentPending: () => false }));
 jest.mock('@/frontend/appShell/startup', () => ({ useStartupCoverVisible: () => false }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+const mockOpenExternalUrl = jest.fn(async (_url: string) => {});
+jest.mock('@/frontend/utils/openExternalUrl', () => ({
+  openExternalUrl: (url: string) => mockOpenExternalUrl(url),
+}));
 
 const oldRelease: ApkUpdateRelease = {
   channel: 'apk',
@@ -175,7 +179,7 @@ test('an active or finished transfer reopens its own release', async () => {
   expect(mockDialog.release).toMatchObject(oldRelease);
 });
 
-test('retrying a failed download refreshes discovery and downloads the latest release', async () => {
+test('retrying a failed check refreshes discovery and opens the release page', async () => {
   await launch();
   recordAvailable(oldRelease);
   await act(async () => actions.check());
@@ -184,8 +188,12 @@ test('retrying a failed download refreshes discovery and downloads the latest re
 
   expect(mockUpdate.check).toHaveBeenCalledTimes(1);
   expect(mockUpdate.check).toHaveBeenCalledWith(expect.any(AbortSignal), { force: true });
-  expect(mockDialog.release).toMatchObject({ id: latestRelease.id });
-  expect(mockUpdate.download).toHaveBeenCalledWith({ status: 'available', ...latestRelease });
+  // The official APK cannot be installed over this build, so the notice links out.
+  expect(mockOpenExternalUrl).toHaveBeenCalledWith(
+    'https://github.com/CherryHQ/cherry-studio-app/releases/tag/v2.1.0',
+  );
+  expect(mockUpdate.download).not.toHaveBeenCalled();
+  expect(mockDialog.release).toBeNull();
 });
 
 test('a withdrawn release closes the dialog on retry instead of downloading it again', async () => {

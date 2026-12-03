@@ -28,7 +28,7 @@ import {
   useAppBootstrapState,
 } from '@/bootstrap';
 import { AccountSessionGate, OrganizationLockAppearance } from '@/frontend/appShell/account';
-import { AppUpdateProvider } from '@/frontend/appShell/appUpdate';
+import { AppUpdateProvider, StartupUpdateNotice } from '@/frontend/appShell/appUpdate';
 import { BackgroundActivityBridge } from '@/frontend/appShell/backgroundActivity';
 import { BackupDialog, RestoreOutcomeNotice } from '@/frontend/appShell/backup';
 import { CloudAmdReturnBridge } from '@/frontend/appShell/cloud';
@@ -89,6 +89,7 @@ function RootLayout() {
                                   <BottomSheetProvider>
                                     <RouteHeaderProvider rootAction="back">
                                       <AppUpdateProvider>
+                                        <StartupUpdateNotice />
                                         <BackgroundActivityBridge />
                                         <CloudAmdReturnBridge />
                                         <LanguagePreferenceObserver />

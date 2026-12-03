@@ -1,13 +1,30 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useToast } from '@cherrystudio/ui/components';
+import { useCallback, useEffect, useEffectEvent, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { useBackendModule } from '@/frontend/data';
-import { forgetAgentDefaultSsh, readAgentDefaultSsh } from '@/frontend/data/utils/agentDefaultSsh';
+import {
+  dropStaleAgentDefaultSsh,
+  ensureAgentDefaultSsh,
+  readAgentDefaultSsh,
+} from '@/frontend/data/utils/agentDefaultSsh';
 import { SshError } from '@/shared/data/types/ssh';
 
-/** An Agent binding pointing at a deleted profile is useless; drop it on the spot. */
-export function dropStaleAgentDefaultSsh(agentId: string | undefined, error: unknown) {
-  if (error instanceof SshError && (error.code === 'changed' || error.code === 'not-found'))
-    forgetAgentDefaultSsh(agentId);
+/** Reports a failed default attach once per mount and drops only stale bindings. */
+export function useAgentDefaultSshFailure() {
+  const { toast } = useToast();
+  const { t } = useTranslation();
+  const warned = useRef<string | undefined>(undefined);
+  return useCallback(
+    (agentId: string | undefined, error: unknown) => {
+      dropStaleAgentDefaultSsh(agentId, error);
+      const key = `${agentId ?? ''}:${error instanceof SshError ? error.code : 'connection'}`;
+      if (warned.current === key) return;
+      warned.current = key;
+      toast.show({ label: t('ssh.defaultProfile.invalid'), variant: 'warning' });
+    },
+    [t, toast],
+  );
 }
 
 /**
@@ -26,6 +43,7 @@ export function useAgentDefaultSsh({
   ensureDraftContext?: () => void;
 }) {
   const ssh = useBackendModule('ssh');
+  const reportFailure = useAgentDefaultSshFailure();
   const requestDraftContext = useEffectEvent(() => ensureDraftContext?.());
 
   useEffect(() => {
@@ -36,10 +54,6 @@ export function useAgentDefaultSsh({
       requestDraftContext();
       return;
     }
-    if (!ssh.getTarget(contextId)) {
-      void ssh
-        .selectTarget(contextId, defaultSsh)
-        .catch((error: unknown) => dropStaleAgentDefaultSsh(agentId, error));
-    }
+    void ensureAgentDefaultSsh(ssh, agentId, contextId, reportFailure);
   }, [agentId, contextId, enabled, ssh]);
 }
