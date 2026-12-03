@@ -24,6 +24,7 @@ const mockEditMessage = jest.fn();
 jest.mock('@cherrystudio/ui/components', () => ({
   Button: (props: object) => jest.requireActual('react').createElement('Button', props),
   Dialog: (props: object) => jest.requireActual('react').createElement('Dialog', props),
+  useToast: () => ({ toast: { show: jest.fn() } }),
 }));
 jest.mock('../hooks/useChatEditDraft', () => ({
   useChatEditDraft: () => ({
