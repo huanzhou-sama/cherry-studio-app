@@ -1,3 +1,4 @@
+import { haptics } from '@cherrystudio/ui/haptics';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { VoiceError, type DictationOptions } from '@/shared/contracts/voice';
@@ -22,6 +23,10 @@ const mockSubscribeDraftEdits = (listener: () => void) => {
 let mockDraft = '';
 let mockFocused = true;
 
+jest.mock('@cherrystudio/ui/haptics', () => ({
+  haptics: { light: jest.fn() },
+}));
+
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void | (() => void)) => {
     const { useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -38,6 +43,7 @@ jest.mock('@cherrystudio/ui/components', () => ({
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@/frontend/components/Composer', () => ({
   useComposerActions: () => ({
+    getState: () => ({ draft: mockDraft, attachments: [], isSubmitting: false }),
     setDraft: mockSetDraft,
     subscribeDraftEdits: mockSubscribeDraftEdits,
   }),
@@ -99,6 +105,7 @@ describe('dictation into the composer draft', () => {
       void dictation.start();
     });
     expect(dictation.state).toBe('listening');
+    expect(haptics.light).toHaveBeenCalledTimes(1);
     act(() => options.onText?.('first draft'));
     expect(mockDraft).toBe('Meeting notes: first draft');
     await act(async () => result.resolve('final words'));

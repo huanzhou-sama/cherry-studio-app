@@ -12,6 +12,7 @@ import {
   useResolvedConversationAgent,
 } from '@/frontend/appShell/conversation';
 import {
+  remoteDraftKey,
   useConversation,
   useRemoteConversationSource,
 } from '@/frontend/appShell/conversation/remote';
@@ -20,7 +21,6 @@ import {
   parseRemoteChatRoute,
   type RemoteChatRouteParams,
   type RemoteChatTarget,
-  useChatSource,
 } from '@/frontend/appShell/navigation/chat';
 import { useSidebarPresence } from '@/frontend/appShell/sidebar';
 import { AgentPickerSheet } from '@/frontend/components/AgentPicker';
@@ -28,7 +28,6 @@ import { AgentPickerSheet } from '@/frontend/components/AgentPicker';
 import { ChatScreenFrame } from '../components/ChatScreenFrame';
 import { RemoteConversationBody, useRemoteConversation } from './RemoteConversationBody';
 import { useRemoteChatNavigation } from './useRemoteChatNavigation';
-import { remoteDraftKey } from './useRemoteDraftPersistence';
 
 export function RemoteChatScreen() {
   const target = parseRemoteChatRoute(useLocalSearchParams<RemoteChatRouteParams>());
@@ -78,8 +77,7 @@ function UnresolvedRemoteHeader(props: {
   hidden?: boolean;
   selection?: { selectedCount: number; onExit(): void };
 }) {
-  const { startRemoteChat } = useChatSource();
-  return <MainHeaderView {...props} onNewChat={() => startRemoteChat()} />;
+  return <MainHeaderView {...props} />;
 }
 
 const HeaderContext = createContext<{

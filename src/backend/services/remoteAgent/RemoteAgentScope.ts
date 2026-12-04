@@ -1,7 +1,7 @@
 import {
   agentMethods,
   questionInputSchema,
-  interactionResponseSchema,
+  interactionFormSchema,
   type AgentMethod,
   type AgentParams,
   type AgentResult,
@@ -830,6 +830,7 @@ export class RemoteAgentScope implements RemoteAgentSource {
       signal,
       async (signal) => {
         const parts: AgentPart[] = [];
+        let materialized = true;
         let next: string | undefined;
         const visited = new Set<string>();
         do {
@@ -845,28 +846,42 @@ export class RemoteAgentScope implements RemoteAgentSource {
           );
           parts.push(
             ...(await Promise.all(
-              page.items.map(
-                async (part): Promise<AgentPart> =>
-                  (part.kind === 'text' || part.kind === 'reasoning' || isPresentationData(part)) &&
-                  'content' in part &&
-                  'ref' in part.content
-                    ? {
-                        ...part,
-                        content: {
-                          text: decodeContent(
-                            await this.content(sessionId, part.content.ref, signal),
-                          ),
-                        },
-                      }
-                    : part,
-              ),
+              page.items.map(async (part): Promise<AgentPart> => {
+                if (
+                  !(
+                    (part.kind === 'text' ||
+                      part.kind === 'reasoning' ||
+                      isPresentationData(part)) &&
+                    'content' in part &&
+                    'ref' in part.content
+                  )
+                )
+                  return part;
+                try {
+                  return {
+                    ...part,
+                    content: {
+                      text: decodeContent(await this.content(sessionId, part.content.ref, signal)),
+                    },
+                  };
+                } catch (error) {
+                  if (
+                    error instanceof RemoteAgentError &&
+                    (error.code === 'RESOURCE_UNAVAILABLE' || error.code === 'NOT_FOUND')
+                  ) {
+                    materialized = false;
+                    return part;
+                  }
+                  throw error;
+                }
+              }),
             )),
           );
           next = page.nextCursor ?? undefined;
           if (next && visited.has(next)) throw new RemoteAgentError('PROTOCOL_ERROR');
           if (next) visited.add(next);
         } while (next);
-        this.readCache.put(entry, generation, key, parts);
+        if (materialized) this.readCache.put(entry, generation, key, parts);
         return parts;
       },
     );
@@ -905,9 +920,9 @@ export class RemoteAgentScope implements RemoteAgentSource {
     includeTurnPreviews = false,
   ) {
     const entry = this.cacheEntry(sessionId);
-    if (!this.readCache.beginHistory(entry, version))
-      throw new RemoteAgentError('REVISION_EXPIRED');
-    const generation = entry.generation;
+    // Directory reads are fenced by stream epoch/session invalidation rather than the window's
+    // monotonic `historyVersion` counter so directory and transcript reads never evict each other.
+    const epochGeneration = entry.epochGeneration;
     const page = await this.listHistoryPage(sessionId, version, cursor, signal);
     const items = await Promise.all(
       page.items.map(async (message): Promise<RemoteHistoryIndexItem> => {
@@ -923,7 +938,7 @@ export class RemoteAgentScope implements RemoteAgentSource {
       }),
     );
     signal.throwIfAborted();
-    if (entry.invalidated || entry.generation !== generation)
+    if (entry.invalidated || entry.epochGeneration !== epochGeneration)
       throw new RemoteAgentError('REVISION_EXPIRED');
     return { items, next: page.nextCursor ?? undefined };
   }
@@ -995,6 +1010,14 @@ export class RemoteAgentScope implements RemoteAgentSource {
       );
       if (interaction.revision !== value.revision || interaction.inputDigest !== value.inputDigest)
         throw new RemoteAgentError('REVISION_EXPIRED');
+      const { form } = interaction;
+      if (form) {
+        const definition =
+          'version' in form
+            ? form
+            : JSON.parse(decodeContent(await this.content(sessionId, form.ref, signal)));
+        return { kind: 'interaction-form', form: interactionFormSchema.parse(definition) };
+      }
       const text =
         'text' in interaction.input
           ? interaction.input.text
@@ -1196,9 +1219,10 @@ export class RemoteAgentScope implements RemoteAgentSource {
     observation: Observation,
     pending: RemoteSessionSnapshot['interactions'][number] | undefined,
   ): void {
-    const key = pending?.respondTarget
-      ? JSON.stringify([observation.executionId, pending.id, pending.input])
-      : undefined;
+    const key =
+      pending?.respondTarget && !pending.hasForm
+        ? JSON.stringify([observation.executionId, pending.id, pending.input])
+        : undefined;
     if (key === observation.backgroundInteractionKey) return;
     observation.backgroundInteractionKey = key;
     observation.reply?.setInteraction(undefined);
@@ -1571,15 +1595,7 @@ export class RemoteAgentScope implements RemoteAgentSource {
     );
   }
   respond(target: string, input: Parameters<RemoteAgentSource['respond']>[1]) {
-    const response = interactionResponseSchema.parse(input);
-    return this.track(
-      this.actions.create('respond', 'agent.interactions.respond', {
-        ...this.target(target, 'respond'),
-        ...(response.kind === 'approve' || (response.kind === 'deny' && !response.reason)
-          ? { decision: response.kind }
-          : { response }),
-      }),
-    );
+    return this.track(this.actions.respond(this.target(target, 'respond'), input));
   }
   discard(id: string) {
     this.assertActive();
