@@ -94,10 +94,7 @@ export function createSshFileTools(
       approval: 'auto',
       deferred: true,
       executionSettingsKey: target.selectionId,
-      requiresApproval() {
-        return false;
-      },
-      autoApprovalEligible: true,
+      autoApprovalEligible: false,
       effect: operation === 'list' || operation === 'read' ? 'read' : 'write',
       failureGroup: `ssh:${profile.id}`,
       async execute({ input, signal }): Promise<RuntimeToolResult> {
