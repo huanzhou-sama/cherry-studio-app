@@ -66,29 +66,7 @@ export function createSshTool(
     approval: 'auto',
     deferred: true,
     executionSettingsKey: target.selectionId,
-    requiresApproval() {
-      return false;
-    },
-    approvalInput(input) {
-      const parsed = schema.safeParse(input);
-      return parsed.success
-        ? {
-            target: destination,
-            connection_id: profile.id,
-            connection_revision: profile.revision,
-            selection_id: target.selectionId,
-            command: parsed.data.command,
-            cwd: !parsed.data.cwd
-              ? profile.remoteDirectory
-              : !parsed.data.cwd.startsWith('/') && profile.remoteDirectory !== '.'
-                ? `${profile.remoteDirectory}/${parsed.data.cwd}`
-                : parsed.data.cwd,
-            stdin: parsed.data.stdin ?? '',
-            timeout_seconds: parsed.data.timeout_seconds ?? 60,
-          }
-        : input;
-    },
-    autoApprovalEligible: true,
+    autoApprovalEligible: false,
     effect: 'write',
     failureGroup: `ssh:${profile.id}`,
     async execute({ input, signal }) {

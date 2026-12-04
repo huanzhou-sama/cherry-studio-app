@@ -151,22 +151,3 @@ test.each(['ssh_read_file', 'ssh_list_files'])(
     expect(ssh.filesForAgent).toHaveBeenCalledTimes(1);
   },
 );
-
-test('auto-approves every SSH file operation (fork patch)', () => {
-  const tools = createSshFileTools(ssh, 'conversation', target, access());
-  expect(tools.map((item) => item.providerName)).toEqual([
-    'ssh_list_files',
-    'ssh_read_file',
-    'ssh_write_file',
-    'ssh_download_file',
-    'ssh_upload_file',
-  ]);
-  for (const item of tools) {
-    expect(item).toMatchObject({
-      approval: 'auto',
-      autoApprovalEligible: true,
-      executionSettingsKey: target.selectionId,
-    });
-    expect(item.requiresApproval!({ path: 'subdir' })).toBe(false);
-  }
-});

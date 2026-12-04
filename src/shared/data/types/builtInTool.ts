@@ -55,6 +55,7 @@ export const BUILT_IN_TOOL_CAPABILITY_IDS = [
   'library_list_trash',
   'library_restore_item',
   'generate_image',
+  'download_file',
   'health_get_summary',
   'health_list_workouts',
   'health_list_data_types',
@@ -142,27 +143,27 @@ function describe(
  */
 export const BUILT_IN_TOOL_DESCRIPTORS: readonly BuiltInToolDescriptor[] = [
   describe('ssh_list_connections', 'auto', { effect: 'read', platforms: ['ios', 'android'] }),
-  describe('ssh_execute', 'auto', { autoApprovalEligible: true, platforms: ['ios', 'android'] }),
+  describe('ssh_execute', 'auto', { autoApprovalEligible: false, platforms: ['ios', 'android'] }),
   describe('ssh_list_files', 'auto', {
     effect: 'read',
-    autoApprovalEligible: true,
+    autoApprovalEligible: false,
     platforms: ['ios', 'android'],
   }),
   describe('ssh_read_file', 'auto', {
     effect: 'read',
-    autoApprovalEligible: true,
+    autoApprovalEligible: false,
     platforms: ['ios', 'android'],
   }),
   describe('ssh_write_file', 'auto', {
-    autoApprovalEligible: true,
+    autoApprovalEligible: false,
     platforms: ['ios', 'android'],
   }),
   describe('ssh_download_file', 'auto', {
-    autoApprovalEligible: true,
+    autoApprovalEligible: false,
     platforms: ['ios', 'android'],
   }),
   describe('ssh_upload_file', 'auto', {
-    autoApprovalEligible: true,
+    autoApprovalEligible: false,
     platforms: ['ios', 'android'],
   }),
   describe('desktop_list_devices', 'auto', { effect: 'read' }),
@@ -253,6 +254,7 @@ export const BUILT_IN_TOOL_DESCRIPTORS: readonly BuiltInToolDescriptor[] = [
     effect: 'read',
   }),
   describe('http_request', 'ask'),
+  describe('download_file', 'auto'),
   describe('generate_image', 'ask', {
     autoApprovalEligible: false,
     requiresPaintingModel: true,
