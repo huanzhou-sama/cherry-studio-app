@@ -111,6 +111,39 @@ test('seeds a fresh draft with the Agent default folder and sets workspaceDraftI
   hook.unmount();
 });
 
+test('re-seeds when a second new chat drops the route workspace id', async () => {
+  const f1 = folder('00000000-0000-7000-8000-000000000001');
+  writeAgentDefaultFolder('agent-1', f1.id);
+  const hook = renderHook({
+    agentId: 'agent-1',
+    availableFolders: [f1],
+    draftFolderId: null,
+    target: { kind: 'draft', agentId: 'agent-1' },
+  });
+  await act(async () => {});
+  const firstDraftId = mockSetParams.mock.calls[0][0].workspaceDraftId as string;
+
+  // The header's new-chat action keeps the same draft Agent and only clears the
+  // workspace id, so the composer key stays put while the draft itself is new.
+  mockSetParams.mockClear();
+  hook.rerender({
+    agentId: 'agent-1',
+    availableFolders: [f1],
+    draftFolderId: null,
+    target: { kind: 'draft', agentId: 'agent-1' },
+  });
+  await act(async () => {});
+
+  expect(mockSetParams).toHaveBeenCalledWith(
+    expect.objectContaining({ agentId: 'agent-1', workspaceDraftId: expect.any(String) }),
+  );
+  const secondDraftId = mockSetParams.mock.calls[0][0].workspaceDraftId as string;
+  expect(secondDraftId).not.toBe(firstDraftId);
+  expect(cacheService.get(`chat.draft_workspace.${secondDraftId}`)).toBe(f1.id);
+  expect(hook.latest()).toBe(f1.id);
+  hook.unmount();
+});
+
 test('does not seed minimal mode Agents', async () => {
   const f1 = folder('00000000-0000-7000-8000-000000000001');
   writeAgentDefaultFolder('agent-1', f1.id);
