@@ -146,7 +146,12 @@ jest.mock('@/frontend/components/ModelPicker/components/ModelPickerList', () => 
         )),
   };
 });
-jest.mock('@/frontend/data/hooks', () => ({ usePreference: () => [null] }));
+jest.mock('@/frontend/data/hooks', () => ({
+  usePreference: () => [null],
+  // Fork: the default SSH/folder rows read these queries; mocking the hooks barrel
+  // above would otherwise strip the re-exported `useQuery`.
+  useQuery: () => ({ data: [], isLoading: false }),
+}));
 jest.mock('@/frontend/hooks/agent', () => ({
   useAgentApiById: (id?: string) => ({ agent: id ? { id, name: 'Existing Agent' } : undefined }),
   useAgentMutations: () => ({}),
