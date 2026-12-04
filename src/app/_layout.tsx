@@ -30,11 +30,11 @@ import {
 import { AccountSessionGate, OrganizationLockAppearance } from '@/frontend/appShell/account';
 import { AppUpdateProvider, StartupUpdateNotice } from '@/frontend/appShell/appUpdate';
 import { BackgroundActivityBridge } from '@/frontend/appShell/backgroundActivity';
-import { CloudAmdReturnBridge } from '@/frontend/appShell/cloud';
 import { ConversationProvider } from '@/frontend/appShell/conversation';
 import { FeedbackCaptureProvider, FeedbackHintProvider } from '@/frontend/appShell/feedback';
 import { headerScreenOptions, RouteHeaderProvider } from '@/frontend/appShell/header';
 import { getRootHeaderStyle, NavigationThemeProvider } from '@/frontend/appShell/navigation';
+import { AppStatusBar } from '@/frontend/appShell/navigationShell';
 import { configureReporting, wrapReportingRoot } from '@/frontend/appShell/observability';
 import { PrivacyConsentGate } from '@/frontend/appShell/privacy';
 import { AppErrorBoundary } from '@/frontend/appShell/recovery';
@@ -49,8 +49,8 @@ import {
 } from '@/frontend/appShell/startup';
 import { SystemEntryBridge } from '@/frontend/appShell/systemEntry';
 import { UuRemoteCallbackBridge } from '@/frontend/appShell/uuRemote';
-import { MermaidRendererHost } from '@/frontend/components/MermaidDiagram';
-import { QueryProvider } from '@/frontend/data';
+import { MermaidRendererHost } from '@/frontend/components/MermaidDiagram/host';
+import { QueryProvider } from '@/frontend/data/QueryProvider';
 import { useThemeColor } from '@/frontend/hooks/useThemeColor';
 import { LanguagePreferenceObserver } from '@/frontend/i18n';
 import { isLiquidGlassAvailable } from '@/frontend/utils/constants';
@@ -82,6 +82,7 @@ function RootLayout() {
                           {/* Inside the reporter so a failed first render still lays out and ends startup. */}
                           <AppErrorBoundary>
                             <NavigationThemeProvider>
+                              <AppStatusBar />
                               <OrganizationLockAppearance>
                                 <AppAlertProvider>
                                   <BottomSheetProvider>
@@ -89,7 +90,6 @@ function RootLayout() {
                                       <AppUpdateProvider>
                                         <StartupUpdateNotice />
                                         <BackgroundActivityBridge />
-                                        <CloudAmdReturnBridge />
                                         <LanguagePreferenceObserver />
                                         <MarkdownClipboardFeedback />
                                         <UuRemoteCallbackBridge />
@@ -165,6 +165,7 @@ function DeferredPostReadyTrigger() {
 
 type PostSplashOverlayComponents = {
   BackupDialog: typeof import('@/frontend/appShell/backup').BackupDialog;
+  CloudAmdReturnBridge: typeof import('@/frontend/appShell/cloud').CloudAmdReturnBridge;
   McpInteractionDialog: typeof import('@/frontend/appShell/mcp').McpInteractionDialog;
   RestoreOutcomeNotice: typeof import('@/frontend/appShell/backup').RestoreOutcomeNotice;
   SshAuthenticationDialog: typeof import('@/frontend/appShell/ssh').SshAuthenticationDialog;
@@ -177,11 +178,14 @@ function getPostSplashOverlayComponents(): PostSplashOverlayComponents {
     /* eslint-disable @typescript-eslint/no-require-imports -- defer non-startup overlays past splash exit */
     const backup =
       require('@/frontend/appShell/backup') as typeof import('@/frontend/appShell/backup');
+    const cloud =
+      require('@/frontend/appShell/cloud') as typeof import('@/frontend/appShell/cloud');
     const mcp = require('@/frontend/appShell/mcp') as typeof import('@/frontend/appShell/mcp');
     const ssh = require('@/frontend/appShell/ssh') as typeof import('@/frontend/appShell/ssh');
     /* eslint-enable @typescript-eslint/no-require-imports */
     cachedPostSplashOverlays = {
       BackupDialog: backup.BackupDialog,
+      CloudAmdReturnBridge: cloud.CloudAmdReturnBridge,
       McpInteractionDialog: mcp.McpInteractionDialog,
       RestoreOutcomeNotice: backup.RestoreOutcomeNotice,
       SshAuthenticationDialog: ssh.SshAuthenticationDialog,
@@ -193,10 +197,16 @@ function getPostSplashOverlayComponents(): PostSplashOverlayComponents {
 function PostSplashOverlays() {
   const isReady = useAfterStartupIdle(300);
   if (!isReady) return null;
-  const { BackupDialog, McpInteractionDialog, RestoreOutcomeNotice, SshAuthenticationDialog } =
-    getPostSplashOverlayComponents();
+  const {
+    BackupDialog,
+    CloudAmdReturnBridge,
+    McpInteractionDialog,
+    RestoreOutcomeNotice,
+    SshAuthenticationDialog,
+  } = getPostSplashOverlayComponents();
   return (
     <>
+      <CloudAmdReturnBridge />
       <RestoreOutcomeNotice />
       <BackupDialog />
       <McpInteractionDialog />
@@ -232,6 +242,7 @@ function RootStack() {
         })}
       />
       <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
+      <Stack.Screen name="auth/private-callback/[state]" options={{ headerShown: false }} />
       <Stack.Screen name="home" options={{ headerShown: false }} />
       <Stack.Screen
         name="search"

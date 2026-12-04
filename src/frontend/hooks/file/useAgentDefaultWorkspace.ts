@@ -58,7 +58,13 @@ export function useAgentDefaultWorkspace({
     setParams?: (params: Record<string, string | undefined>) => void;
   };
   const seededDraftFolderRef = useRef<
-    { sessionKey: number; agentId?: string; folderId: string | null } | undefined
+    | {
+        sessionKey: number;
+        agentId?: string;
+        folderId: string | null;
+        workspaceDraftId?: string;
+      }
+    | undefined
   >(undefined);
   const draftWorkspaceId = target.kind === 'draft' ? target.workspaceDraftId : undefined;
   const selectFolderRef = useRef(selectFolder);
@@ -69,7 +75,14 @@ export function useAgentDefaultWorkspace({
   useEffect(() => {
     if (target.kind !== 'draft' || !isFocused || isMinimalAgent) return;
     const prev = seededDraftFolderRef.current;
-    if (prev?.sessionKey === sessionKey && prev.agentId === agentId) return;
+    // The header's "new chat" action keeps the same draft Agent but clears the
+    // route's workspace id; that is a different draft and must be seeded again.
+    if (
+      prev?.sessionKey === sessionKey &&
+      prev.agentId === agentId &&
+      prev.workspaceDraftId === draftWorkspaceId
+    )
+      return;
 
     const targetFolderId = defaultAgentFolder?.id ?? null;
     // The catalog may still be loading on a cold start. Recording "seeded
@@ -79,24 +92,44 @@ export function useAgentDefaultWorkspace({
     const canReplace =
       !draftFolderId || (prev?.sessionKey === sessionKey && draftFolderId === prev.folderId);
     if (!canReplace) {
-      seededDraftFolderRef.current = { sessionKey, agentId, folderId: draftFolderId };
+      seededDraftFolderRef.current = {
+        sessionKey,
+        agentId,
+        folderId: draftFolderId,
+        workspaceDraftId: draftWorkspaceId,
+      };
       return;
     }
     if (!targetFolderId && !draftWorkspaceId) {
-      seededDraftFolderRef.current = { sessionKey, agentId, folderId: null };
+      seededDraftFolderRef.current = {
+        sessionKey,
+        agentId,
+        folderId: null,
+        workspaceDraftId: draftWorkspaceId,
+      };
       return;
     }
 
     const nextDraftId = draftWorkspaceId ?? uuidv7();
     const seedRecordKey = `agent_folder_seed:${nextDraftId}`;
     if (cacheService.getCasual<string>(seedRecordKey) === (agentId ?? '')) {
-      seededDraftFolderRef.current = { sessionKey, agentId, folderId: draftFolderId ?? null };
+      seededDraftFolderRef.current = {
+        sessionKey,
+        agentId,
+        folderId: draftFolderId ?? null,
+        workspaceDraftId: draftWorkspaceId,
+      };
       return;
     }
 
     cacheService.set(`chat.draft_workspace.${nextDraftId}`, targetFolderId);
     cacheService.setCasual(seedRecordKey, agentId ?? '');
-    seededDraftFolderRef.current = { sessionKey, agentId, folderId: targetFolderId };
+    seededDraftFolderRef.current = {
+      sessionKey,
+      agentId,
+      folderId: targetFolderId,
+      workspaceDraftId: nextDraftId,
+    };
     if (!draftWorkspaceId && targetFolderId && typeof router.setParams === 'function') {
       router.setParams(chatRouteParams({ ...target, workspaceDraftId: nextDraftId }));
     }
